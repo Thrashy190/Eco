@@ -125,10 +125,12 @@ jobs:
           gh release upload "$VERSION" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
   # latest.json lists, for each system, where its update is and its signature. The app checks the newest release's copy
-  # (plugins.updater in tauri.conf.json), so it is written once every installer is there.
+  # (plugins.updater in tauri.conf.json), so it is written once every build has ended. One that failed, or that GitHub had
+  # no machine for, must not leave the other systems without their update: the list holds what did come out, and running
+  # the failed job again (Re-run failed jobs) writes the list again with the missing system. With nothing built, this fails.
   updates:
     needs: build
-    if: inputs.version != ''
+    if: always() && inputs.version != ''
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version }}
