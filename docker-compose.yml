@@ -51,6 +51,9 @@ services:
       # Only for `docker compose run eco likes favorites` (a Navidrome account whose favourites to fill)
       ND_USER: ${ND_USER:-}
       ND_PASS: ${ND_PASS:-}
+      # Optional: tell another system what happens (see docs/configuration.md, "Events")
+      ECO_EVENTS_URL: ${ECO_EVENTS_URL:-}
+      ECO_EVENTS_TOKEN: ${ECO_EVENTS_TOKEN:-}
     volumes:
       - ${DATA_DIR:-./data}:/data # Eco writes downloads to music/YouTube
       - ./secrets:/secrets:ro

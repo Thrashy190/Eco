@@ -13,6 +13,7 @@ import (
 
 	"github.com/Thrashy190/eco/internal/catalog"
 	"github.com/Thrashy190/eco/internal/engine"
+	"github.com/Thrashy190/eco/internal/events"
 	"github.com/Thrashy190/eco/internal/jobs"
 	"github.com/Thrashy190/eco/internal/match"
 	"github.com/Thrashy190/eco/internal/subsonic"
@@ -333,6 +334,20 @@ func (s *Server) runJob(ctx context.Context, job jobs.Job, payload any, set func
 		s.mu.Unlock()
 	}
 	return err
+}
+
+// downloadFailed tells the other system about it. Not who asked for it: people must not see what others download.
+func (s *Server) downloadFailed(j jobs.Job) {
+	e := events.Event{Type: "error", Name: "song.download_failed", Message: j.Error, Target: j.Title, Fields: map[string]any{"title": j.Title}}
+	if j.Kind != "" {
+		e.Name, e.Fields["kind"] = "media.import_failed", j.Kind
+	} else {
+		e.Fields["artist"], e.Fields["album"] = j.Artist, j.Album
+		if j.Artist != "" {
+			e.Target = j.Artist + " - " + j.Title
+		}
+	}
+	s.events.Send(e)
 }
 
 func (s *Server) runDownload(ctx context.Context, job jobs.Job, payload any, set func(func(*jobs.Job))) error {

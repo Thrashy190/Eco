@@ -39,6 +39,9 @@ type Config struct {
 
 	// A Navidrome account, used by `eco likes favorites` to mark your liked songs as favourites.
 	NavidromeUser, NavidromePassword string
+
+	// Where to send what happens (downloads that fail, songs deleted), and the token to do it with. Empty: nowhere.
+	EventsURL, EventsToken string
 }
 
 // Load reads .env from the current directory (or ECO_ROOT) without overriding real environment variables.
@@ -80,6 +83,9 @@ func Load() *Config {
 
 		NavidromeUser:     os.Getenv("ND_USER"),
 		NavidromePassword: os.Getenv("ND_PASS"),
+
+		EventsURL:   os.Getenv("ECO_EVENTS_URL"),
+		EventsToken: os.Getenv("ECO_EVENTS_TOKEN"),
 	}
 }
 

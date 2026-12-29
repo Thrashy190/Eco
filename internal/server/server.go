@@ -24,6 +24,7 @@ import (
 	"github.com/Thrashy190/eco/internal/config"
 	"github.com/Thrashy190/eco/internal/connect"
 	"github.com/Thrashy190/eco/internal/engine"
+	"github.com/Thrashy190/eco/internal/events"
 	"github.com/Thrashy190/eco/internal/jam"
 	"github.com/Thrashy190/eco/internal/jobs"
 	"github.com/Thrashy190/eco/internal/media"
@@ -47,6 +48,7 @@ type Server struct {
 	hub    *connect.Hub
 	pairs  *pairing.Store
 	stats  *stats.Store
+	events *events.Client // tells another system what happens, if one is set up
 	// accents remembers the dynamic colour of covers (coverAccent)
 	accents accentCache
 	// shapes keeps covers cut for the TV (shapedCover)
@@ -85,12 +87,13 @@ func New(ctx context.Context, cfg *config.Config, eng *engine.Engine, web fs.FS)
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, eng: eng, nd: subsonic.New(cfg.NavidromeURL), web: web, ctx: ctx, valid: map[string]time.Time{}, media: media.Store{Root: cfg.MediaDir}, users: &userdata.Store{Root: cfg.UsersDir}, hub: connect.NewHub(), pairs: pairing.New(), stats: &stats.Store{Dir: cfg.StatsDir}}
+	s := &Server{cfg: cfg, eng: eng, nd: subsonic.New(cfg.NavidromeURL), web: web, ctx: ctx, valid: map[string]time.Time{}, media: media.Store{Root: cfg.MediaDir}, users: &userdata.Store{Root: cfg.UsersDir}, hub: connect.NewHub(), pairs: pairing.New(), stats: &stats.Store{Dir: cfg.StatsDir}, events: events.New(cfg.EventsURL, cfg.EventsToken)}
 	s.proxy = httputil.NewSingleHostReverseProxy(target)
 	s.proxy.FlushInterval = -1 // stream audio as it arrives
 	director := s.proxy.Director
 	s.proxy.Director = func(r *http.Request) { director(r); r.Host = target.Host }
 	s.jobs = jobs.NewManager(ctx, s.runJob)
+	s.jobs.OnFail = s.downloadFailed
 	s.hub.OnChange(func(user string) { s.announce(user, false) })
 	if err := s.media.Group(); err != nil { // podcasts and audiobooks from before shows and books existed
 		log.Printf("grouping podcasts and audiobooks: %v", err)
@@ -99,6 +102,9 @@ func New(ctx context.Context, cfg *config.Config, eng *engine.Engine, web fs.FS)
 	go s.runJams()
 	return s, nil
 }
+
+// Close sends the last events.
+func (s *Server) Close() { s.events.Close() }
 
 // Handler returns the HTTP handler for the whole app.
 func (s *Server) Handler() http.Handler {

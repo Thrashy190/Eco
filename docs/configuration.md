@@ -20,6 +20,7 @@ Everything is configured with environment variables, normally in a `.env` file n
 | [`ND_USER`, `ND_PASS`](#nd_user-nd_pass) | favourites sync, Lidarr | a Navidrome account |
 | [`VPN_*`, `WG_*`](#vpn) | VPN override | provider details for gluetun |
 | [`ROKU_IP`, `ROKU_PASS`, `ROKU_ECO_URL`](#roku) | only `make roku-install` | the Roku to install the TV app on |
+| [`ECO_EVENTS_URL`, `ECO_EVENTS_TOKEN`](#events) | no | another system to tell what happens |
 | [advanced](#advanced) | no | binaries and addresses when not using Docker |
 
 ## PUID, PGID
@@ -160,6 +161,42 @@ Only for installing the [TV app](tv.md) with `make roku-install`. Eco itself nev
 | `ROKU_IP` | the Roku's address on your network (Settings ▸ Network ▸ About on the Roku) |
 | `ROKU_PASS` | the password set for the user `rokudev` when you turned on developer mode |
 | `ROKU_ECO_URL` | the address the TV opens Eco at: `https://eco.<your domain>` through a tunnel, or `http://<computer>:8000` at home, which needs [`ECO_BIND=0.0.0.0`](#network). Empty: the TV asks for it |
+
+## Events
+
+Eco can tell another system what happens, so that you hear about it: one that notifies, such as
+[Lodestar](https://github.com/Thrashy190/lodestar), an n8n webhook, or a script of your own. Without `ECO_EVENTS_URL` it
+sends nothing, and nothing else in Eco changes.
+
+| Variable | |
+|---|---|
+| `ECO_EVENTS_URL` | where to send them, with a `POST` |
+| `ECO_EVENTS_TOKEN` | sent as `Authorization: Bearer <token>`, if the other system wants one |
+
+```json
+{
+  "batch": "the same when a request is sent again",
+  "events": [
+    {
+      "type": "error",
+      "name": "song.download_failed",
+      "message": "why",
+      "target": "Artist - Title",
+      "fields": { "title": "Title", "artist": "Artist", "album": "Album" },
+      "at": "2026-01-31T12:00:00Z"
+    }
+  ]
+}
+```
+
+| `name` | `type` | When |
+|---|---|---|
+| `song.download_failed` | `error` | a song could not be downloaded. It does not say who asked for it |
+| `media.import_failed` | `error` | the same for a podcast, an audiobook or other audio; `fields.kind` says which |
+| `song.deleted` | `activity` | an administrator deleted a song; `actor` is who |
+
+Any `2xx` answer is fine. Eco sends in the background and tries again for about a minute when there is no answer; after
+that those events are lost, and its log says so.
 
 ## Advanced
 
