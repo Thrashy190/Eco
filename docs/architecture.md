@@ -237,6 +237,7 @@ The page (`views/Stats.tsx`) shows minutes, plays, listeners, songs, first liste
 | `internal/subsonic` | Navidrome client |
 | `internal/lists` | the CSV workflow |
 | `internal/library` | file naming and the on-disk index |
+| `internal/events` | tells another system what happens, if one is set up |
 | `internal/jobs` | the download queue |
 | `internal/media` | imported audio on disk |
 | `internal/userdata` | each user's recents, pins and playlist covers |

@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/Thrashy190/eco/internal/events"
 	"github.com/Thrashy190/eco/internal/library"
 	"github.com/Thrashy190/eco/internal/subsonic"
 	"github.com/Thrashy190/eco/internal/userdata"
@@ -91,6 +92,8 @@ func (s *Server) removeSong(ctx context.Context, cred subsonic.Cred, session, id
 	}
 	rel := library.Rel(s.cfg.MusicDir, path)
 	log.Printf("admin %s deleted %s", cred.User, rel) // this cannot be undone, so it should leave a trace
+	s.events.Send(events.Event{Type: "activity", Name: "song.deleted", Message: cred.User + " deleted " + song.Artist + " - " + song.Title,
+		Actor: cred.User, Target: song.Artist + " - " + song.Title, Fields: map[string]any{"file": rel}})
 	library.RemoveEmptyFolders(s.cfg.MusicDir, path)
 	s.forgetLibrary()
 	if err := s.users.ForgetEverywhere("song", id); err != nil {

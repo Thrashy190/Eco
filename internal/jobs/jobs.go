@@ -57,7 +57,10 @@ type item struct {
 
 // Manager queues and runs jobs.
 type Manager struct {
-	run    RunFunc
+	run RunFunc
+	// OnFail is told about each job that fails. Set it before the first one; it must not wait nor call the manager.
+	OnFail func(Job)
+
 	mu     sync.Mutex
 	jobs   map[string]*Job
 	active map[string]string // key → job ID, so a song is never queued twice
@@ -100,10 +103,17 @@ func (m *Manager) SubmitWith(key, user string, payload any, init func(*Job)) (Jo
 	default:
 		j.State, j.Error, j.FinishedAt = Failed, "the download queue is full", time.Now().Unix()
 		m.jobs[j.ID] = j
+		m.failed(*j)
 		return *j, true
 	}
 	m.jobs[j.ID], m.active[key] = j, j.ID
 	return *j, true
+}
+
+func (m *Manager) failed(j Job) {
+	if m.OnFail != nil {
+		m.OnFail(j)
+	}
 }
 
 // Running reports whether the download with this key is queued or under way.
@@ -167,6 +177,9 @@ func (m *Manager) work(ctx context.Context) {
 				}
 				j.FinishedAt = time.Now().Unix()
 				delete(m.active, j.Key)
+				if j.State == Failed && ctx.Err() == nil { // stopping Eco interrupts a download: that is not a failure
+					m.failed(*j)
+				}
 			})
 		}
 	}

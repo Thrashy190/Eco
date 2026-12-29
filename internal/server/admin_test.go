@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,7 +10,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/Thrashy190/eco/internal/events"
 	"github.com/Thrashy190/eco/internal/userdata"
 )
 
@@ -142,6 +145,13 @@ func TestDeletingASongNeedsThePasswordFirst(t *testing.T) {
 
 func TestDeletingASongRemovesItFromNavidrome(t *testing.T) {
 	s, h, nd, file := deletionServer(t, true)
+	told := make(chan string, 1)
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		told <- string(b)
+	}))
+	defer other.Close()
+	s.events = events.New(other.URL, "")
 	if rec := as(t, h, "admin", "POST", "/api/admin/unlock", `{"password":"right"}`); rec.Code != http.StatusOK {
 		t.Fatalf("unlocking: %d %s", rec.Code, rec.Body)
 	}
@@ -151,6 +161,14 @@ func TestDeletingASongRemovesItFromNavidrome(t *testing.T) {
 	}
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Error("the file is still there")
+	}
+	select {
+	case body := <-told:
+		if !strings.Contains(body, `"name":"song.deleted"`) || !strings.Contains(body, `"actor":"admin"`) {
+			t.Errorf("the other system was told %s", body)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("the other system was not told")
 	}
 	if !nd.purged || len(nd.purgeIDs) == 0 || nd.purgeIDs[0] != "s1" {
 		t.Errorf("Navidrome was asked to remove %v", nd.purgeIDs)
